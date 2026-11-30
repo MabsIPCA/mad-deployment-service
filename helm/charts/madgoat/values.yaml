@@ -53,7 +53,7 @@ madServices:
           - name: docs
             service:
               name: docs
-              port: 80
+              port: 4000
             middleware:
               name: strip-prefix-docs
               stripPrefix: "/api/docs"
@@ -220,6 +220,7 @@ configMaps:
       RMQ_PRODUCER_QUEUE_DURABLE: "true"
 
       NODE_ENV: "development"
+      DEPLOYMENT_KIND: "kubernetes"
   - name: env-profile
     data:
       GO_ENV: "production"
@@ -251,7 +252,7 @@ configMaps:
       PORT: "3000"
       RMQ_PRODUCER_QUEUE: "lesson_completed_queue"
       RMQ_PRODUCER_QUEUE_DURABLE: "true"
-      RMQ_PRODUCER_URL: "amqp://guest:guest@mad-rabbitmq:5672"
+      RMQ_PRODUCER_URL: "amqp://guest:guest@rabbitmq:5672"
 # Vulnerability toggles are shared with the madgoat-infra subchart via Helm
 # globals, so a single `--set global.vulnerabilities.X` reaches both charts.
 # This block holds the full union of toggles across the app and infra charts.
@@ -270,5 +271,6 @@ global:
     k05_noEgressControls: true
     k06_traefikDashboardExposed: true
     k06_rabbitmqMgmtExposed: true
+    k08_metadataReachable: true
     k09_anonymousKeycloakBootstrap: true
     k09_sharedServiceAccount: true

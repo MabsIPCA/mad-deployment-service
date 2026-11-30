@@ -6,6 +6,10 @@ kind: Service
 metadata:
   labels:
     io.mad.service: {{ .name }}
+  {{- if and (eq .name "mad-keycloak") $.Values.global.vulnerabilities.k05_noEgressControls }}
+  annotations:
+    io.mad.flag/k05: "MADGOAT{K05_LATERAL_REACHABILITY}"
+  {{- end }}
 
   name: {{ .name }}
 spec:

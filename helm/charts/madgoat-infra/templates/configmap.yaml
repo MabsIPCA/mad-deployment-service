@@ -1,0 +1,22 @@
+{{- range .Values.configMaps }}
+{{- $name := .name }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .name }}
+data:
+  {{ range $envKey, $envValue := .data }}
+  {{- if not (and (not $.Values.global.vulnerabilities.k03_plaintextConfigMapSecrets) (or (and (eq $name "env-keycloak") (has $envKey (list "POSTGRES_PASSWORD" "KEYCLOAK_ADMIN_PASSWORD" "KC_DB_PASSWORD"))) (and (eq $name "env-minio") (has $envKey (list "MINIO_ROOT_PASSWORD" "MINIO_SECRET_KEY" "MINIO_ACCESS_KEY"))) (and (eq $name "env-db-lesson") (eq $envKey "POSTGRES_PASSWORD")) (and (eq $name "env-db-scoreboard") (eq $envKey "MONGO_INITDB_ROOT_PASSWORD")))) }}
+  {{ $envKey }}: "{{ $envValue }}"
+  {{- end }}
+  {{- end }}
+{{- end}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+    name: realm-config
+data:
+  realm-config.json: |-
+{{ .Files.Get "realm-config.json" | nindent 4 }}

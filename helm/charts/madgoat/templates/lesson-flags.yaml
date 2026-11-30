@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mad-k04-admission-canary
+  labels:
+    io.mad.lesson: k04
+data:
+  flag: "MADGOAT{K04_ADMISSION_ALLOWED}"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mad-k10-audit-canary
+  labels:
+    io.mad.lesson: k10
+data:
+  flag: "MADGOAT{K10_AUDIT_DISABLED}"

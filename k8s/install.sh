@@ -37,5 +37,6 @@ kubectl apply -f k8s/services/lesson
 kubectl apply -f k8s/services/scoreboard
 kubectl apply -f k8s/services/webapp
 kubectl apply -f k8s/services/profile
+kubectl apply -f k8s/services/k08-metadata
 
 kubectl apply -f k8s/infra/traefik/ingressRoutes.yaml

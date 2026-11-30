@@ -5,6 +5,8 @@ metadata:
   name: dashboard
   labels:
     io.mad.vuln: k06-traefikDashboardExposed
+  annotations:
+    io.mad.flag/k06: "MADGOAT{K06_EXPOSED_DASHBOARD}"
 spec:
   entryPoints:
     - web

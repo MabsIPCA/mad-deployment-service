@@ -18,6 +18,7 @@ data:
   RMQ_PRODUCER_QUEUE_DURABLE: "true"
 
   NODE_ENV: "development"
+  DEPLOYMENT_KIND: "kubernetes"
 kind: ConfigMap
 metadata:
   name: env-lesson

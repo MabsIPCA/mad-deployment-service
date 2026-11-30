@@ -10,6 +10,32 @@ spec:
   policyTypes:
   - Ingress
   - Egress
+---
+# Public ingress remains available through Traefik while arbitrary lab pods
+# cannot reach the application pods directly.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mad-traefik-entry
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: traefik
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - port: 80
+        - port: 443
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              io.mad.network/mad-network: "true"
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
 {{- end }}
 {{- if .Values.global.vulnerabilities.k05_permissiveNetpol }}
 ---
@@ -24,12 +50,58 @@ spec:
         - podSelector:
             matchLabels:
               io.mad.network/mad-network: "true"
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
   podSelector:
     matchLabels:
       io.mad.network/mad-network: "true"
 {{- else }}
 ---
 # Safe mode: per-service explicit ingress rules
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mad-network-internal
+spec:
+  podSelector:
+    matchLabels:
+      io.mad.network/mad-network: "true"
+    matchExpressions:
+      - key: io.mad.service
+        operator: NotIn
+        values: [mad-keycloak]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              io.mad.network/mad-network: "true"
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mad-keycloak-ingress
+spec:
+  podSelector:
+    matchLabels:
+      io.mad.service: mad-keycloak
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - podSelector:
+            matchLabels:
+              io.mad.service: profile
+        - podSelector:
+            matchLabels:
+              io.mad.service: scoreboard
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -77,9 +149,9 @@ spec:
   - Egress
   egress:
     - to:
-        - namespaceSelector:
+        - podSelector:
             matchLabels:
-              kubernetes.io/metadata.name: default
+              io.mad.network/mad-network: "true"
     - ports:
         - port: 53
           protocol: UDP

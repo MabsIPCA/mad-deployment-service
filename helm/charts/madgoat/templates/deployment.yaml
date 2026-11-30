@@ -7,6 +7,15 @@ metadata:
   name: {{ .name }}
   labels:
     io.mad.service: {{ .name }}
+  {{- if or (and $.Values.global.vulnerabilities.k01_privileged (eq .name "mad4shell-unsafe")) (and $.Values.global.vulnerabilities.k09_sharedServiceAccount (or (eq .name "lesson") (eq .name "profile"))) }}
+  annotations:
+    {{- if and $.Values.global.vulnerabilities.k01_privileged (eq .name "mad4shell-unsafe") }}
+    io.mad.flag/k01: "MADGOAT{K01_PRIVILEGED_WORKLOAD}"
+    {{- end }}
+    {{- if and $.Values.global.vulnerabilities.k09_sharedServiceAccount (or (eq .name "lesson") (eq .name "profile")) }}
+    io.mad.flag/k09: "MADGOAT{K09_SHARED_IDENTITY}"
+    {{- end }}
+  {{- end }}
 spec:
   replicas: 1
   selector:
@@ -18,9 +27,13 @@ spec:
         io.mad.service: {{ .name }}
         io.mad.network/mad-network: "true"
     spec:
+      {{- if not $.Values.global.vulnerabilities.k09_sharedServiceAccount }}
+      serviceAccountName: sa-{{ .name }}
+      automountServiceAccountToken: false
+      {{- end }}
       containers:
         - name: {{ .name }}
-          image: {{ .deployment.image }}
+          image: {{ default .deployment.image (get ($.Values.localImages | default dict) .name) }}
           ports:
           {{- range .deployment.ports }}
             - containerPort: {{ .containerPort }}
@@ -45,6 +58,28 @@ spec:
               name: {{ . }}
           {{- end }}
         {{- end }}
+          {{- if not $.Values.global.vulnerabilities.k03_plaintextConfigMapSecrets }}
+          {{- if eq .name "lesson" }}
+          - secretRef:
+              name: secret-lesson
+          - secretRef:
+              name: secret-rabbitmq
+          - secretRef:
+              name: secret-keycloak-client
+          {{- else if eq .name "scoreboard" }}
+          - secretRef:
+              name: secret-scoreboard
+          - secretRef:
+              name: secret-rabbitmq
+          {{- else if eq .name "profile" }}
+          - secretRef:
+              name: secret-keycloak-client
+          {{- end }}
+          {{- end }}
+          {{- if and (eq .name "profile") (not $.Values.global.vulnerabilities.k03_jwtKeyInEnv) }}
+          - secretRef:
+              name: secret-profile-jwt
+          {{- end }}
           {{- if not (and $.Values.global.vulnerabilities.k01_unboundedResources (eq .name "lesson")) }}
           resources:
             limits:
