@@ -4,7 +4,7 @@
 
 The Kubernetes lesson flow uses an authenticated exploration API and CTF-style honeypots. Lessons K01-K06 and K08-K10 require the learner to exploit or prove the corresponding live cluster weakness, recover the flag from its planted Kubernetes artifact, and submit it through assessment validation. The public exploration API returns observations only and never discloses the flag. K07 deliberately has no flag and completes only when the anonymous kubelet probe returns HTTP 200.
 
-The work spans this repository and the sibling `../mad-lessons-service` repository. The working trees already contain other uncommitted changes; do not discard or reset them.
+The work spans this repository and the sibling `../mad-lessons-service` and `../mad-web-app` repositories. The working trees already contain other uncommitted changes; do not discard or reset them.
 
 ## Exploration API
 
@@ -51,7 +51,13 @@ Lesson service:
 - `../mad-lessons-service/src/kubernetes-lessons/kubernetes-lessons.service.ts` - allow-list, cluster checks, flag verification, and progress writes.
 - `../mad-lessons-service/src/kubernetes-lessons/catalog.ts` - API instructions shown in each lesson.
 - `../mad-lessons-service/src/kubernetes-lessons/dto/explore-kubernetes-lesson.dto.ts` - validated request body.
-- `../mad-lessons-service/docs/kubernetes-lessons/README.md` and `K01.md` through `K10.md` - step-by-step exploit, honeypot recovery, and resolution procedures.
+- `../mad-lessons-service/docs/kubernetes-lessons/README.md` and `K01.md` through `K10.md` - request bodies, honeypot recovery, and resolution procedures.
+
+Web application:
+
+- `../mad-web-app/src/api/lessons-api/kubernetes-lessons.api.ts` - the capabilities and exploration requests.
+- `../mad-web-app/src/components/assessment-container/KubernetesExplore.tsx` - the Explore control and live observations in each challenge.
+- `../mad-web-app/src/components/tabs/Tabs.tsx` - displays exploration only for interactive Kubernetes challenges.
 
 Local tooling:
 
@@ -80,23 +86,29 @@ Use `make reset-vulnerable` only when a disposable Minikube cluster is intended.
 - A vulnerable Helm render contained all nine planted flags.
 - A safe render removed the vulnerability-conditional flags. The K02, K04, and K10 canary resources remain planted, but the API does not return their flags unless the relevant live weakness succeeds.
 - `git diff --check` passed for the lesson-service changes.
+- The updated lesson and web app images built and loaded into Minikube.
+- Helm upgrade revision 2 completed, and the lesson and web app Deployments rolled out.
+- The live verifier accepted all nine flags and K07's `200` proof, rejected incorrect proofs, blocked legacy progress writes, and rejected Compose submissions.
+- K06 also rejected private, protected, and unrelated routes in a focused check.
+- The web application served its production page from the updated container.
 
 ## Remaining validation
 
-Run the full local workflow above against a live cluster. The final live-cluster check was not run because the configured Kubernetes API at `127.0.0.1:64450` was unavailable. In particular, confirm:
-
-1. Each authenticated exploration request returns its expected observation without a flag.
-2. Learners can recover each flag from the corresponding live artifact after completing the exploit path.
-3. K07 returns and accepts only status `200` after `reset-vulnerable`.
-4. Incorrect flags are rejected.
-5. Safe mode withholds every flag even where a canary object remains installed.
-6. Existing Kubernetes lesson records receive the updated challenge and goal text during lesson-service startup.
+Complete a browser session with an `app-user` account to verify the Explore control, answer submission, and lesson navigation end to end. The public route should return observations without flags. A safe-mode cluster check is also pending; the vulnerable Minikube profile was intentionally left running.
 
 ## Reproducing this deployment on another PC
 
 The supported setup is a disposable Minikube cluster running from WSL 2. Use a machine with Docker Desktop, WSL 2 integration, `kubectl`, Minikube, Helm 3, `jq`, Git, and Node-compatible Docker builds. Allocate at least 4 CPUs and 10 GB of Minikube memory. The first build also needs access to Docker Hub for the base images and the Traefik Helm repository.
 
-Clone these repositories as sibling directories so the default build script can find them:
+Clone these fork branches as sibling directories so the default build script can find them:
+
+```bash
+git clone --branch feat/kubernetes-lessons https://github.com/MabsIPCA/mad-deployment-service.git
+git clone --branch feat/kubernetes-lessons https://github.com/MabsIPCA/mad-lessons-service.git
+git clone --branch feat/kubernetes-lessons https://github.com/MabsIPCA/mad-web-app.git
+```
+
+The resulting layout is:
 
 ```text
 <workspace>/mad-deployment-service
@@ -104,7 +116,7 @@ Clone these repositories as sibling directories so the default build script can 
 <workspace>/mad-web-app
 ```
 
-The changing services are the lesson service and web application images. The Kubernetes deployment repository supplies their Helm release, the vulnerable artifacts, Keycloak, databases, Traefik, the metadata simulator, and the lesson verifier. The web application has no Kubernetes exploit logic, but it must be rebuilt when the local image override is used so the browser points at the local deployment.
+The changing services are the lesson service and web application images. The Kubernetes deployment repository supplies their Helm release, the vulnerable artifacts, Keycloak, databases, Traefik, the metadata simulator, and the lesson verifier. The web application does not contain exploit logic. It shows an Explore control for each interactive Kubernetes challenge and must be rebuilt when the local image override is used so the browser points at the local deployment.
 
 ### Files to stage
 
@@ -221,3 +233,4 @@ The Helm charts provide the lab configuration, seeded database credentials, Keyc
 - Wrong flags do not create assessment or lesson progress.
 - Safe mode removes vulnerability-conditional flags and rejects the exploit paths.
 - Existing Kubernetes lesson records contain the current challenge and resolution text after lesson-service startup.
+- The web app Explore control shows live observations without exposing a honeypot flag.
