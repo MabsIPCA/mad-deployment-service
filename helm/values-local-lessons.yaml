@@ -1,4 +1,5 @@
-# Images published to ghcr.io/mad-goat-project. Public, so Minikube pulls them without credentials.
+# Build and load both images with make start-minikube-local.
+localImagePullPolicy: Never
 localImages:
-  lesson: ghcr.io/mad-goat-project/mad-lessons-service:k8s-lessons-v4
-  webapp: ghcr.io/mad-goat-project/mad-web-app:k8s-lessons-v3
+  lesson: madgoat-lessons:k8s-local-v2
+  webapp: madgoat-webapp:k8s-local-v2

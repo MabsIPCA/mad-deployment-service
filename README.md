@@ -99,18 +99,16 @@ It contains the following services:
     ```
 2. Execute `make start-minikube-helm` command
 
-### :rocket: Quickstart
-
-```
-cd kubernetes
-helm install mad .
-```
-
-### Secrets
+### WSL with local web app and lessons images
 
 ```bash
-kubectl apply -f /k8s/envs/*.yaml
+make start-minikube-local
 ```
+
+Run from the repository root in WSL. This builds the web app and lessons images
+from their sibling repositories. See [the local deployment guide](scripts/local-lessons/README.md)
+for prerequisites and Windows host mapping. Use separate clusters for the raw
+manifest and Helm installs because they share resource names in the default namespace.
 
 ### Helpful Commands
 

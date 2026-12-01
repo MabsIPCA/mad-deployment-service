@@ -24,7 +24,7 @@ spec:
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
-  name: web-app
+  name: mad4shell-safe
   namespace: default
 spec:
   entryPoints:

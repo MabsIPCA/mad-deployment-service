@@ -33,7 +33,38 @@ spec:
       {{- end }}
       containers:
         - name: {{ .name }}
-          image: {{ default .deployment.image (get ($.Values.localImages | default dict) .name) }}
+          {{- $localImage := get ($.Values.localImages | default dict) .name }}
+          image: {{ default .deployment.image $localImage | quote }}
+          {{- if and $localImage $.Values.localImagePullPolicy }}
+          imagePullPolicy: {{ $.Values.localImagePullPolicy | quote }}
+          {{- end }}
+          {{- if or (eq .name "lesson") .deployment.env }}
+          env:
+            {{- if eq .name "lesson" }}
+            - name: LESSON_IMAGES_S3_ENDPOINT
+              value: http://minio:9000
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: env-minio
+                  key: MINIO_ROOT_USER
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                {{- if $.Values.global.vulnerabilities.k03_plaintextConfigMapSecrets }}
+                configMapKeyRef:
+                  name: env-minio
+                {{- else }}
+                secretKeyRef:
+                  name: secret-minio
+                {{- end }}
+                  key: MINIO_ROOT_PASSWORD
+            {{- end }}
+            {{- with .deployment.env }}
+{{ toYaml . | nindent 12 }}
+            {{- end }}
+          {{- end }}
           ports:
           {{- range .deployment.ports }}
             - containerPort: {{ .containerPort }}

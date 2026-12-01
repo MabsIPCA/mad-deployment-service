@@ -1,20 +1,20 @@
 # Local Kubernetes lessons deployment
 
-Run from the deployment repository in WSL. Helm and jq are installed in
-`~/.local/bin`; include it in PATH. Docker Desktop WSL integration must be running.
+Run from the deployment repository in WSL with Docker Desktop WSL integration
+running. Make includes `~/.local/bin` when locating Helm and jq.
 
 ```bash
-export PATH="$HOME/.local/bin:$PATH"
-bash scripts/local-lessons/build.sh
-make start-minikube-helm HELM_VALUES=helm/values-local-lessons.yaml
+make start-minikube-local
 kubectl exec -i deployment/lesson -- node < scripts/local-lessons/verify.js
 ```
 
 The build script uses the sibling `mad-lessons-service` and `mad-web-app`
 repositories. Two optional arguments override those source directories. It copies
 sources into a temporary build directory and leaves the source Dockerfiles intact.
-Images are local to Docker/Minikube; nothing is pushed to a registry. Use the
-Helm override on subsequent deployments to retain the local images.
+Images are local to Docker/Minikube. Rerunning the target rebuilds and loads both
+images, then restarts the two deployments so they use the new builds. To reuse
+the images without rebuilding, run
+`make start-minikube-helm HELM_VALUES=helm/values-local-lessons.yaml`.
 
 The exploration API exposes observations for each lesson and deliberately withholds
 the nine lesson-specific `MADGOAT{...}` honeypot flags. Learners must use the
@@ -37,7 +37,16 @@ kubectl port-forward --address 127.0.0.1 service/madgoat-traefik 18080:80
 curl -H 'Host: madgoat.tech' http://127.0.0.1:18080/
 ```
 
-The browser build uses `http://madgoat.tech` and `http://keycloak.madgoat.tech`
-on port 80. Browser access still needs those names mapped to a reachable ingress
-address and forwarding/tunneling to port 80 on the Windows/WSL host. Opening
-localhost:18080 alone does not satisfy the host-based routes or login URLs.
+For Windows browser access, run this in WSL and leave it open:
+
+```bash
+sudo kubectl --kubeconfig="$HOME/.kube/config" port-forward --address 127.0.0.1 service/madgoat-traefik 80:80
+```
+
+Add these entries to the Windows hosts file
+(`C:\Windows\System32\drivers\etc\hosts`), then open `http://madgoat.tech`:
+
+```text
+127.0.0.1 madgoat.tech
+127.0.0.1 keycloak.madgoat.tech
+```

@@ -1,10 +1,11 @@
 
 # WSL 2 with Docker Desktop. Override these when the WSL VM has more resources.
+export PATH := $(HOME)/.local/bin:$(PATH)
 MINIKUBE_DRIVER ?= docker
 MINIKUBE_CPUS ?= 4
 MINIKUBE_MEMORY ?= 10000MB
 HELM_VALUES ?=
-HELM_VALUE_ARGS = $(if $(HELM_VALUES),-f $(HELM_VALUES))
+HELM_VALUE_ARGS = $(if $(HELM_VALUES),-f "$(HELM_VALUES)")
 MINIKUBE_EXTRA_CONFIG ?=
 MINIKUBE_START_ARGS = --driver=$(MINIKUBE_DRIVER) --cpus=$(MINIKUBE_CPUS) --memory=$(MINIKUBE_MEMORY) $(MINIKUBE_EXTRA_CONFIG)
 
@@ -29,7 +30,7 @@ minikube-network: minikube-ready
 
 .PHONY: start-minikube-k8s
 start-minikube-k8s: minikube-network
-	k8s/install.sh
+	bash k8s/install.sh
 
 .PHONY: helm-dependencies
 helm-dependencies:
@@ -40,6 +41,14 @@ helm-dependencies:
 .PHONY: start-minikube-helm
 start-minikube-helm: minikube-network helm-dependencies
 	helm upgrade --install madgoat ./helm/charts/madgoat $(HELM_VALUE_ARGS)
+
+.PHONY: start-minikube-local
+start-minikube-local: minikube-network helm-dependencies
+	bash scripts/local-lessons/build.sh
+	helm upgrade --install madgoat ./helm/charts/madgoat -f helm/values-local-lessons.yaml $(HELM_VALUE_ARGS)
+	kubectl rollout restart deployment/lesson deployment/webapp
+	kubectl rollout status deployment/lesson --timeout=180s
+	kubectl rollout status deployment/webapp --timeout=180s
 
 # ---------------------------------------------------------------------------
 # Vulnerability benchmark targets
