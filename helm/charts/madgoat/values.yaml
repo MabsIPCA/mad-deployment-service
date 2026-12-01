@@ -12,6 +12,8 @@ madServices:
       ports:
         - containerPort: 3000
           protocol: TCP
+        - containerPort: 1389
+          protocol: TCP
       envFromConfigMaps:
         - env-lesson
         - env-keycloak-secrets
@@ -20,6 +22,9 @@ madServices:
         - name: "3000"
           port: 3000
           targetPort: 3000
+        - name: "1389"
+          port: 1389
+          targetPort: 1389
       traefik:
         routes:
           - name: lesson
