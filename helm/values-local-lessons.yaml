@@ -1,0 +1,4 @@
+# Build and load these images into Minikube before using this override.
+localImages:
+  lesson: madgoat-lessons:k8s-local-v2
+  webapp: madgoat-webapp:k8s-local-v2

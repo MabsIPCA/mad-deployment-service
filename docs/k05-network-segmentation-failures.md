@@ -1,37 +1,48 @@
-# K05 - Inadequate Network Segmentation
+# K05 - Network Segmentation Failures
 
 ## Overview
-This vulnerability involves inadequate network segmentation that allows unauthorized communication between pods and services. The honeypot flag can be found by exploiting these network misconfigurations.
+This vulnerability involves inadequate network segmentation and overly permissive network policies. The honeypot flag can be found by exploiting these network misconfigurations through the API service.
 
 ## Exploitation Steps
 
-### 1. Check current network policies
+### 1. Explore via API endpoint
 ```bash
-kubectl get networkpolicies --all-namespaces
-kubectl describe networkpolicies --all-namespaces
+# Using the existing exploration API endpoint
+curl -X POST http://madgoat.tech/api/lesson/k05/explore \
+  -H "Content-Type: application/json" \
+  -d '{"action":"check-network-policy","target":"k05-noDefaultDeny"}'
 ```
 
-### 2. Identify if there are default-deny policies
-Look for policies that allow all traffic or have no restrictions.
-
-### 3. Test connectivity between pods
+### 2. Check for network policies using kubectl (alternative method)
 ```bash
-kubectl get pods -l io.mad.service=lesson
-kubectl exec <pod-name> -- ping <other-pod-ip>
+kubectl get networkpolicies -A
 ```
 
-### 4. Access internal services
-Try to reach services that should be isolated:
+### 3. Run existing exploit script to verify vulnerability
 ```bash
-kubectl get svc --all-namespaces
-kubectl port-forward <service-name> <port>:<port>
+scripts/exploits/k05-noDefaultDeny.sh
 ```
 
-### 5. Find the honeypot flag
-Look for flags in:
-- Direct pod-to-pod communication
-- Services that should have been restricted
-- Any accessible internal resources
+## Honeypot Flag Location
+The honeypot flag can be found in:
+- The network policy configuration that allows unrestricted access
+- Or as part of the service that is exposed without proper network restrictions
 
-## Flag Location
-The honeypot flag is typically located in a service or pod that should have been isolated but wasn't due to missing network policies.
+## API Integration
+The exploration service provides an endpoint for this lesson:
+- **Endpoint**: `POST /api/lesson/k05/explore`
+- **Action**: `"check-network-policy"`
+- **Target**: `"k05-noDefaultDeny"`
+
+To retrieve the flag, use the exploration API with the appropriate action and target parameters.
+
+## Remediation
+To remediate this vulnerability, implement proper network segmentation by:
+1. Creating default-deny NetworkPolicies for all namespaces
+2. Implementing granular ingress/egress rules
+3. Using network policy enforcement tools like Calico or Cilium
+4. Restricting access to sensitive services
+
+## References
+- [OWASP Kubernetes Top 10 2025 - K05](https://owasp.org/www-project-kubernetes-top-ten/)
+- [CIS Kubernetes Benchmark v1.12 - 5.3.2](https://www.cisecurity.org/benchmark/kubernetes/)

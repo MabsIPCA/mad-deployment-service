@@ -34,6 +34,10 @@ spec:
         io.mad.network/mad-network: "true"
         io.mad.service: {{ .name }}
     spec:
+      {{- if not $.Values.global.vulnerabilities.k09_sharedServiceAccount }}
+      serviceAccountName: sa-{{ .name }}
+      automountServiceAccountToken: false
+      {{- end }}
       {{ if hasKey . "initialization" }}
       initContainers:
         - name: default-data-loader
@@ -67,6 +71,18 @@ spec:
             {{- range .envFromConfigMaps }}
           - configMapRef:
               name: {{ . }}
+            {{- end }}
+            {{- if not $.Values.global.vulnerabilities.k03_plaintextConfigMapSecrets }}
+            {{- if eq .name "db-lesson" }}
+          - secretRef:
+              name: secret-db-lesson
+            {{- else if eq .name "db-scoreboard" }}
+          - secretRef:
+              name: secret-db-scoreboard
+            {{- else if eq .name "db-keycloak" }}
+          - secretRef:
+              name: secret-keycloak
+            {{- end }}
             {{- end }}
           {{- end }}
         {{ if eq .type "postgres" }}

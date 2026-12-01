@@ -1,39 +1,48 @@
 # K09 - Misconfigured Authentication Defaults
 
 ## Overview
-This vulnerability involves insecure default authentication configurations, particularly in applications like Keycloak. The honeypot flag can be found by exploiting these insecure defaults.
+This vulnerability involves misconfigured authentication defaults, including shared service accounts and default credentials. The honeypot flag can be found by exploiting these authentication misconfigurations through the API service.
 
 ## Exploitation Steps
 
-### 1. Check for insecure Keycloak setup
+### 1. Explore via API endpoint
 ```bash
-kubectl get pods -l app=keycloak
-kubectl describe pod <keycloak-pod-name>
+# Using the existing exploration API endpoint
+curl -X POST http://madgoat.tech/api/lesson/k09/explore \
+  -H "Content-Type: application/json" \
+  -d '{"action":"check-service-account","target":"default"}'
 ```
 
-Look for:
-- `start-dev` mode configurations
-- Default admin credentials in environment variables
-- Unprotected admin interfaces
-
-### 2. Access Keycloak administration
+### 2. Check for shared service accounts using kubectl (alternative method)
 ```bash
-# If exposed, try to access Keycloak admin console
-kubectl port-forward svc/keycloak 8080:8080
+kubectl get deployments -l io.mad.lesson -o yaml | grep -A5 -B5 "serviceAccount"
 ```
 
-### 3. Look for default credentials
-Check for common default credentials:
+### 3. Run existing exploit script to verify vulnerability
 ```bash
-kubectl get secrets -n <namespace> | grep keycloak
-kubectl get configmaps -n <namespace> | grep keycloak
+scripts/exploits/k09-anonymousKeycloakBootstrap.sh
 ```
 
-### 4. Find the honeypot flag
-Look for flags in:
-- Keycloak configuration files
-- Default admin credentials
-- Any exposed sensitive information
+## Honeypot Flag Location
+The honeypot flag can be found in:
+- The shared service account configuration that allows unauthorized access
+- Or as part of the default credentials that are exposed in the environment
 
-## Flag Location
-The honeypot flag is typically located in Keycloak configuration or default admin credentials that should have been changed.
+## API Integration
+The exploration service provides an endpoint for this lesson:
+- **Endpoint**: `POST /api/lesson/k09/explore`
+- **Action**: `"check-service-account"`
+- **Target**: `"default"`
+
+To retrieve the flag, use the exploration API with the appropriate action and target parameters.
+
+## Remediation
+To remediate this vulnerability, implement proper authentication by:
+1. Creating dedicated service accounts for each application
+2. Removing unnecessary permissions from default service accounts
+3. Using RBAC to restrict access to sensitive resources
+4. Implementing proper credential rotation policies
+
+## References
+- [OWASP Kubernetes Top 10 2025 - K09](https://owasp.org/www-project-kubernetes-top-ten/)
+- [CIS Kubernetes Benchmark v1.12 - 5.4.2](https://www.cisecurity.org/benchmark/kubernetes/)

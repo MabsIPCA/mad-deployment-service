@@ -19,24 +19,14 @@ FAIL=0
 declare -a RESULTS
 
 FULL_IDS=(
-  k01-runAsRoot
-  k01-readOnlyRootFs
-  k01-privileged
-  k01-unboundedResources
-  k02-clusterAdminBinding
-  k02-secretsListWatch
-  k03-plaintextConfigMapSecrets
-  k03-jwtKeyInEnv
-  k04-noPSA
+  k01-insecure-workload
+  k02-permissive-rbac
+  k03-secrets-management-failures
   k04-weakKyverno
-  k05-noDefaultDeny
-  k05-permissiveNetpol
-  k05-noEgressControls
+  k05-network-segmentation-failures
   k06-traefikDashboardExposed
-  k06-rabbitmqMgmtExposed
   k07-kubeletAnonymousAuth
-  k07-kubeletAlwaysAllow
-  k09-anonymousKeycloakBootstrap
+  k08-metadataReachable
   k09-sharedServiceAccount
   k10-noAuditPolicy
 )

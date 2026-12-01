@@ -35,7 +35,12 @@ spec:
     metadata:
       labels:
         io.mad.service: {{ .name }}
+        io.mad.network/mad-network: "true"
     spec:
+{{- if not $.Values.global.vulnerabilities.k09_sharedServiceAccount }}
+      serviceAccountName: sa-{{ .name }}
+      automountServiceAccountToken: false
+{{- end }}
 {{- if hasKey . "initContainers"}}
       initContainers:
         {{ range .initContainers }}
@@ -103,6 +108,15 @@ spec:
             - configMapRef:
                 name: {{ . }}
             {{ end }}
+            {{- if not $.Values.global.vulnerabilities.k03_plaintextConfigMapSecrets }}
+            {{- if eq .name "mad-keycloak" }}
+            - secretRef:
+                name: secret-keycloak
+            {{- else if eq .name "minio" }}
+            - secretRef:
+                name: secret-minio
+            {{- end }}
+            {{- end }}
           {{ end }}
           {{ if hasKey . "pvc" }}
           volumeMounts:

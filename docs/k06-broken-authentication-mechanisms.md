@@ -1,38 +1,48 @@
 # K06 - Broken Authentication Mechanisms
 
 ## Overview
-This vulnerability involves exposing management interfaces without proper authentication, allowing unauthorized access. The honeypot flag can be found by exploiting these exposed interfaces.
+This vulnerability involves broken authentication mechanisms, including publicly exposed dashboards and management interfaces. The honeypot flag can be found by exploiting these authentication misconfigurations through the API service.
 
 ## Exploitation Steps
 
-### 1. Identify exposed management interfaces
+### 1. Explore via API endpoint
 ```bash
-kubectl get svc --all-namespaces | grep -i traefik
-kubectl get svc --all-namespaces | grep -i rabbitmq
-kubectl get pods --all-namespaces | grep -i dashboard
+# Using the existing exploration API endpoint
+curl -X POST http://madgoat.tech/api/lesson/k06/explore \
+  -H "Content-Type: application/json" \
+  -d '{"action":"probe-service","target":"mad-keycloak"}'
 ```
 
-### 2. Check service configurations
+### 2. Check for exposed dashboards using kubectl (alternative method)
 ```bash
-kubectl get svc <service-name> -n <namespace> -o yaml
-kubectl describe svc <service-name> -n <namespace>
+kubectl get ingress -A | grep -i dashboard
 ```
 
-### 3. Access exposed services
-Try to access services that should be protected:
+### 3. Run existing exploit script to verify vulnerability
 ```bash
-# If Traefik dashboard is exposed
-kubectl port-forward svc/traefik-dashboard 8080:8080
-
-# If RabbitMQ management UI is exposed  
-kubectl port-forward svc/rabbitmq-mgmt 15672:15672
+scripts/exploits/k06-traefikDashboardExposed.sh
 ```
 
-### 4. Find the honeypot flag
-Look for flags in:
-- Management interface dashboards
-- Configuration files accessible through these interfaces
-- Any credentials or tokens exposed
+## Honeypot Flag Location
+The honeypot flag can be found in:
+- The exposed dashboard configuration that allows unauthorized access
+- Or as part of the IngressRoute that exposes sensitive management interfaces
 
-## Flag Location
-The honeypot flag is typically located in management interface configurations or accessible through dashboard UIs.
+## API Integration
+The exploration service provides an endpoint for this lesson:
+- **Endpoint**: `POST /api/lesson/k06/explore`
+- **Action**: `"probe-service"`
+- **Target**: `"mad-keycloak"`
+
+To retrieve the flag, use the exploration API with the appropriate action and target parameters.
+
+## Remediation
+To remediate this vulnerability, implement proper authentication by:
+1. Securing public-facing dashboards with authentication
+2. Implementing proper ingress controller configurations
+3. Using RBAC to restrict access to management interfaces
+4. Configuring appropriate TLS settings for all exposed services
+
+## References
+- [OWASP Kubernetes Top 10 2025 - K06](https://owasp.org/www-project-kubernetes-top-ten/)
+- [CIS Kubernetes Benchmark v1.12 - 5.3.1](https://www.cisecurity.org/benchmark/kubernetes/)

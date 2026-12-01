@@ -1,38 +1,48 @@
 # K08 - Supply Chain Vulnerabilities
 
 ## Overview
-This vulnerability involves insecure practices in the supply chain, particularly around service accounts and cloud provider integrations. The honeypot flag can be found by exploiting these supply chain misconfigurations.
+This vulnerability involves supply chain issues that can be exploited through the metadata service simulation. The honeypot flag can be found by exploiting these supply chain misconfigurations through the API service.
 
 ## Exploitation Steps
 
-### 1. Check for default service accounts
+### 1. Explore via API endpoint
 ```bash
-kubectl get sa --all-namespaces
-kubectl describe sa default -n <namespace>
+# Using the existing exploration API endpoint
+curl -X POST http://madgoat.tech/api/lesson/k08/explore \
+  -H "Content-Type: application/json" \
+  -d '{"action":"request-metadata","target":"k08-metadata"}'
 ```
 
-Look for:
-- Service accounts with excessive permissions
-- Default service accounts with cluster-admin rights
-
-### 2. Check workload identity (if applicable)
+### 2. Check metadata service using kubectl (alternative method)
 ```bash
-kubectl get serviceaccounts --all-namespaces -o yaml
+kubectl get pods -l app.kubernetes.io/name=metadata-simulator
 ```
 
-### 3. Look for cloud provider credentials
-Check if any service accounts have cloud provider tokens:
+### 3. Run existing exploit script to verify vulnerability
 ```bash
-kubectl get secrets --all-namespaces | grep -i cloud
-kubectl get secrets --all-namespaces | grep -i aws
-kubectl get secrets --all-namespaces | grep -i gcp
+scripts/exploits/k08-cluster-to-cloud-conceptual.sh
 ```
 
-### 4. Find the honeypot flag
-Look for flags in:
-- Service account token secrets
-- Cloud provider credential files
-- Any exposed sensitive information from cloud integrations
+## Honeypot Flag Location
+The honeypot flag can be found in:
+- The metadata simulator service configuration
+- Or as part of the simulated cloud metadata that is exposed
 
-## Flag Location
-The honeypot flag is typically located in service account secrets or cloud provider integration configurations.
+## API Integration
+The exploration service provides an endpoint for this lesson:
+- **Endpoint**: `POST /api/lesson/k08/explore`
+- **Action**: `"request-metadata"`
+- **Target**: `"k08-metadata"`
+
+To retrieve the flag, use the exploration API with the appropriate action and target parameters.
+
+## Remediation
+To remediate this vulnerability, implement supply chain security by:
+1. Using trusted base images from verified sources
+2. Implementing image signing and verification
+3. Scanning container images for vulnerabilities
+4. Implementing proper supply chain governance
+
+## References
+- [OWASP Kubernetes Top 10 2025 - K08](https://owasp.org/www-project-kubernetes-top-ten/)
+- [CIS Kubernetes Benchmark v1.12 - 5.3.1](https://www.cisecurity.org/benchmark/kubernetes/)

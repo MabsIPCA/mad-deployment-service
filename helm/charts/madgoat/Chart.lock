@@ -1,0 +1,6 @@
+dependencies:
+- name: madgoat-infra
+  repository: file://../madgoat-infra
+  version: 0.1.0
+digest: sha256:2504065fddf3897e74286fd6f827c02755a340de15563f7b4fcbdfb67625f18c
+generated: "2026-10-26T00:20:10.3015162Z"

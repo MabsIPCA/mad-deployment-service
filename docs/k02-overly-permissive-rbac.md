@@ -1,39 +1,47 @@
 # K02 - Overly Permissive RBAC
 
 ## Overview
-This vulnerability involves overly permissive Role-Based Access Control (RBAC) configurations that allow unauthorized access to Kubernetes resources. The honeypot flag can be found by exploiting these RBAC misconfigurations.
+This vulnerability involves overly permissive Role-Based Access Control (RBAC) configurations that allow unauthorized access to sensitive resources. The honeypot flag can be found by exploiting these RBAC misconfigurations through the API service.
 
 ## Exploitation Steps
 
-### 1. Check cluster-admin binding
-Run the existing exploit script:
+### 1. Explore via API endpoint
 ```bash
-./scripts/exploits/k02-clusterAdminBinding.sh
+# Using the existing exploration API endpoint
+curl -X POST http://madgoat.tech/api/lesson/k02/explore \
+  -H "Content-Type: application/json" \
+  -d '{"action":"read-secret","target":"mad-k02-proof"}'
 ```
 
-If the script returns exit code 0, the default service account is bound to cluster-admin role.
-
-### 2. List secrets in all namespaces
+### 2. Check for cluster-admin binding using kubectl (alternative method)
 ```bash
-kubectl get secrets --all-namespaces
+kubectl get clusterrolebinding -o yaml | grep -A5 -B5 "cluster-admin"
 ```
 
-### 3. Access sensitive information
+### 3. Run existing exploit script to verify vulnerability
 ```bash
-kubectl get secrets -n default
-kubectl get secrets -n kube-system
+scripts/exploits/k02-clusterAdminBinding.sh
 ```
 
-### 4. Find the honeypot flag
-Look for flags in:
-- Secrets with names containing "flag"
-- ConfigMaps that might contain flags
-- Any sensitive data in the cluster
+## Honeypot Flag Location
+The honeypot flag can be found in:
+- The proof secret created for this vulnerability: `k8s/envs/k02-proof-secret.yaml`
+- Or as part of the service account permissions that allow access to sensitive resources
 
-### 5. Check permissions of current context
-```bash
-kubectl auth can-i --list
-```
+## API Integration
+The exploration service provides an endpoint for this lesson:
+- **Endpoint**: `POST /api/lesson/k02/explore`
+- **Action**: `"read-secret"`
+- **Target**: `"mad-k02-proof"`
 
-## Flag Location
-The honeypot flag is typically located in a secret named `flag-secret` or similar in the default namespace.
+To retrieve the flag, use the exploration API with the appropriate action and target parameters.
+
+## Remediation
+To remediate this vulnerability, implement the principle of least privilege by:
+1. Removing unnecessary clusterrolebindings
+2. Creating specific roles with minimal required permissions
+3. Using namespaced rolebindings instead of clusterrolebindings where possible
+
+## References
+- [OWASP Kubernetes Top 10 2025 - K02](https://owasp.org/www-project-kubernetes-top-ten/)
+- [CIS Kubernetes Benchmark v1.12 - 5.1.1](https://www.cisecurity.org/benchmark/kubernetes/)

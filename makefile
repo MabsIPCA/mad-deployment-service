@@ -1,16 +1,45 @@
 
+# WSL 2 with Docker Desktop. Override these when the WSL VM has more resources.
+MINIKUBE_DRIVER ?= docker
+MINIKUBE_CPUS ?= 4
+MINIKUBE_MEMORY ?= 10000MB
+HELM_VALUES ?=
+HELM_VALUE_ARGS = $(if $(HELM_VALUES),-f $(HELM_VALUES))
+MINIKUBE_EXTRA_CONFIG ?=
+MINIKUBE_START_ARGS = --driver=$(MINIKUBE_DRIVER) --cpus=$(MINIKUBE_CPUS) --memory=$(MINIKUBE_MEMORY) $(MINIKUBE_EXTRA_CONFIG)
+
+.PHONY: minikube-ready
+minikube-ready:
+	@command -v minikube >/dev/null || { echo "Install Minikube in WSL first: https://minikube.sigs.k8s.io/docs/start/"; exit 1; }
+	@docker info >/dev/null || { echo "Start Docker Desktop and enable WSL integration for this distro."; exit 1; }
+	minikube start $(MINIKUBE_START_ARGS)
+	kubectl wait --for=condition=Ready node/minikube --timeout=180s
+
+.PHONY: minikube-network
+minikube-network: minikube-ready
+	minikube addons enable ingress
+	minikube addons enable ingress-dns
+	@command -v jq >/dev/null || { echo "Install jq in WSL to configure Mad Goat DNS."; exit 1; }
+	@MINIKUBE_IP=$$(minikube ip); \
+	  kubectl get configmap coredns -n kube-system -o json | \
+	  jq --arg ip "$$MINIKUBE_IP" '.data.Corefile |= (if contains("madgoat.tech:53") then . else . + "\nmadgoat.tech:53 {\n    errors\n    cache 30\n    forward . " + $$ip + "\n}\n" end)' | \
+	  kubectl apply -f -
+	kubectl rollout restart deployment coredns -n kube-system
+	kubectl rollout status deployment coredns -n kube-system --timeout=180s
+
 .PHONY: start-minikube-k8s
-start-minikube-k8s:
-	k8s/minikube_setup.sh
+start-minikube-k8s: minikube-network
 	k8s/install.sh
 
+.PHONY: helm-dependencies
+helm-dependencies:
+	helm repo add traefik https://traefik.github.io/charts --force-update
+	helm dependency build ./helm/charts/madgoat-infra
+	helm dependency build ./helm/charts/madgoat
+
 .PHONY: start-minikube-helm
-start-minikube-helm:
-	k8s/minikube_setup.sh
-	sleep 10
-	helm dependency build ./helm/madgoat-infra
-	helm dependency build ./helm/madgoat
-	helm install madgoat ./helm/madgoat
+start-minikube-helm: minikube-network helm-dependencies
+	helm upgrade --install madgoat ./helm/charts/madgoat $(HELM_VALUE_ARGS)
 
 # ---------------------------------------------------------------------------
 # Vulnerability benchmark targets
@@ -31,6 +60,7 @@ VULN_FLAGS := \
   --set global.vulnerabilities.k05_noEgressControls=true \
   --set global.vulnerabilities.k06_traefikDashboardExposed=true \
   --set global.vulnerabilities.k06_rabbitmqMgmtExposed=true \
+  --set global.vulnerabilities.k08_metadataReachable=true \
   --set global.vulnerabilities.k09_anonymousKeycloakBootstrap=true \
   --set global.vulnerabilities.k09_sharedServiceAccount=true
 
@@ -48,56 +78,34 @@ SAFE_FLAGS := \
   --set global.vulnerabilities.k05_noEgressControls=false \
   --set global.vulnerabilities.k06_traefikDashboardExposed=false \
   --set global.vulnerabilities.k06_rabbitmqMgmtExposed=false \
+  --set global.vulnerabilities.k08_metadataReachable=false \
   --set global.vulnerabilities.k09_anonymousKeycloakBootstrap=false \
   --set global.vulnerabilities.k09_sharedServiceAccount=false
 
 .PHONY: deploy-vulnerable
-deploy-vulnerable:
-	helm dependency build ./helm/madgoat-infra
-	helm dependency build ./helm/madgoat
-	helm upgrade --install madgoat ./helm/madgoat $(VULN_FLAGS)
+deploy-vulnerable: helm-dependencies
+	helm upgrade --install madgoat ./helm/charts/madgoat $(HELM_VALUE_ARGS) $(VULN_FLAGS)
 
 .PHONY: deploy-safe
-deploy-safe:
-	helm dependency build ./helm/madgoat-infra
-	helm dependency build ./helm/madgoat
-	helm upgrade --install madgoat ./helm/madgoat $(SAFE_FLAGS)
-	kubectl delete -k k8s/insecure-defaults/ --ignore-not-found
+deploy-safe: helm-dependencies
+	helm upgrade --install madgoat ./helm/charts/madgoat $(HELM_VALUE_ARGS) $(SAFE_FLAGS)
+	kubectl delete clusterpolicy mad-goat-allow-all --ignore-not-found
+	kubectl label namespace default pod-security.kubernetes.io/enforce=baseline pod-security.kubernetes.io/audit=restricted pod-security.kubernetes.io/warn=restricted --overwrite
 
 .PHONY: reset-vulnerable
 reset-vulnerable:
 	minikube delete --all 2>/dev/null || true
-	minikube start --cpus 8 --memory 20000MB \
-	  --extra-config=kubelet.anonymous-auth=true \
-	  --extra-config=kubelet.authorization-mode=AlwaysAllow
-	minikube addons enable ingress
-	minikube addons enable ingress-dns
-	sleep 10
+	$(MAKE) minikube-network MINIKUBE_EXTRA_CONFIG="--extra-config=kubelet.anonymous-auth=true --extra-config=kubelet.authorization-mode=AlwaysAllow"
 	kubectl apply -f https://github.com/kyverno/kyverno/releases/download/v1.12.0/install.yaml
 	kubectl wait --for=condition=ready pod -l app.kubernetes.io/name=kyverno -n kyverno --timeout=120s
-	MINIKUBE_IP=$$(minikube ip) && \
-	  kubectl get configmap coredns -n kube-system -o json | \
-	  jq --arg ip "$$MINIKUBE_IP" '.data.Corefile += "madgoat.tech:53 {\n    errors\n    cache 30\n    forward . " + $$ip + "\n}"' | \
-	  kubectl apply -f -
-	kubectl rollout restart deployment coredns -n kube-system
-	sleep 5
-	make deploy-vulnerable
+	$(MAKE) deploy-vulnerable
 	kubectl apply -k k8s/insecure-defaults/
 
 .PHONY: reset-safe
 reset-safe:
 	minikube delete --all 2>/dev/null || true
-	minikube start --cpus 8 --memory 20000MB
-	minikube addons enable ingress
-	minikube addons enable ingress-dns
-	sleep 10
-	MINIKUBE_IP=$$(minikube ip) && \
-	  kubectl get configmap coredns -n kube-system -o json | \
-	  jq --arg ip "$$MINIKUBE_IP" '.data.Corefile += "madgoat.tech:53 {\n    errors\n    cache 30\n    forward . " + $$ip + "\n}"' | \
-	  kubectl apply -f -
-	kubectl rollout restart deployment coredns -n kube-system
-	sleep 5
-	make deploy-safe
+	$(MAKE) minikube-network
+	$(MAKE) deploy-safe
 
 .PHONY: verify-exploit-%
 verify-exploit-%:

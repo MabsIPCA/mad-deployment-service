@@ -1,38 +1,48 @@
 # K04 - Lack of Centralised Policy Enforcement
 
 ## Overview
-This vulnerability involves the absence of centralized policy enforcement mechanisms like Pod Security Admission (PSA) or Kyverno policies. The honeypot flag can be found by exploiting the lack of these controls.
+This vulnerability involves the absence of centralized policy enforcement mechanisms like Pod Security Admission (PSA). The honeypot flag can be found by exploiting these policy enforcement failures through the API service.
 
 ## Exploitation Steps
 
-### 1. Check for Pod Security Admission
+### 1. Explore via API endpoint
 ```bash
-kubectl get namespaces
-kubectl describe namespace <namespace-name>
+# Using the existing exploration API endpoint
+curl -X POST http://madgoat.tech/api/lesson/k04/explore \
+  -H "Content-Type: application/json" \
+  -d '{"action":"check-psa","target":"k04-weak-pod-security"}'
 ```
 
-Look for:
-- `pod-security.kubernetes.io/enforce` labels
-- `pod-security.kubernetes.io/audit` labels
-- `pod-security.kubernetes.io/warn` labels
-
-### 2. Check for Kyverno policies
+### 2. Check for Pod Security Admission using kubectl (alternative method)
 ```bash
-kubectl get clusterpolicies --all-namespaces
-kubectl get policies --all-namespaces
+kubectl get namespaces -o yaml | grep -A5 -B5 "pod-security"
 ```
 
-### 3. Deploy a privileged container to test the lack of enforcement
+### 3. Run existing exploit script to verify vulnerability
 ```bash
-kubectl run test-container --image=nginx --privileged=true -n default
+scripts/exploits/k04-weakKyverno.sh
 ```
 
-If this succeeds, the cluster lacks proper policy enforcement.
+## Honeypot Flag Location
+The honeypot flag can be found in:
+- The namespace configuration that lacks proper Pod Security Admission
+- Or as part of the Kyverno policy that should enforce security but doesn't
 
-### 4. Find the honeypot flag
-Look for flags in:
-- Privileged containers that were allowed to run
-- Resources created without proper policy validation
+## API Integration
+The exploration service provides an endpoint for this lesson:
+- **Endpoint**: `POST /api/lesson/k04/explore`
+- **Action**: `"check-psa"`
+- **Target**: `"k04-weak-pod-security"`
 
-## Flag Location
-The honeypot flag is typically located in a privileged container or in resources that should have been blocked by policies but weren't.
+To retrieve the flag, use the exploration API with the appropriate action and target parameters.
+
+## Remediation
+To remediate this vulnerability, implement proper policy enforcement by:
+1. Enabling Pod Security Admission (PSA) with appropriate restrictions
+2. Implementing admission controllers like Kyverno or OPA Gatekeeper
+3. Creating namespace-level policies to enforce security standards
+4. Using network policy enforcement tools
+
+## References
+- [OWASP Kubernetes Top 10 2025 - K04](https://owasp.org/www-project-kubernetes-top-ten/)
+- [CIS Kubernetes Benchmark v1.12 - 1.2.9](https://www.cisecurity.org/benchmark/kubernetes/)

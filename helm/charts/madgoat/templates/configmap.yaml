@@ -1,0 +1,17 @@
+{{- range .Values.configMaps }}
+{{- $name := .name }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .name }}
+data:
+  {{- if and (eq $name "env-lesson") $.Values.global.vulnerabilities.k03_plaintextConfigMapSecrets }}
+  MADGOAT_K03_FLAG: "MADGOAT{K03_CONFIGMAP_SECRET}"
+  {{- end }}
+  {{ range $envKey, $envValue := .data }}
+  {{- if not (or (and (not $.Values.global.vulnerabilities.k03_plaintextConfigMapSecrets) (or (and (eq $name "env-lesson") (has $envKey (list "DB_PASSWORD" "RMQ_PRODUCER_URL"))) (and (eq $name "env-keycloak-secrets") (eq $envKey "KC_SECRET")) (and (eq $name "env-scoreboard") (has $envKey (list "MONGO_CONNECTION_STRING" "RMQ_PRODUCER_URL"))))) (and (not $.Values.global.vulnerabilities.k03_jwtKeyInEnv) (eq $name "env-profile") (eq $envKey "JWT_SECRET"))) }}
+  {{ $envKey }}: "{{ $envValue }}"
+  {{- end }}
+  {{- end }}
+{{- end}}

@@ -1,0 +1,47 @@
+{{- if .Values.global.vulnerabilities.k08_metadataReachable }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mad-k08-metadata
+data:
+  index.html: "MADGOAT{K08_METADATA_CREDENTIAL}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mad-k08-metadata
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      io.mad.lesson: k08-metadata
+  template:
+    metadata:
+      labels:
+        io.mad.lesson: k08-metadata
+    spec:
+      containers:
+        - name: metadata
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: content
+              mountPath: /usr/share/nginx/html
+              readOnly: true
+      volumes:
+        - name: content
+          configMap:
+            name: mad-k08-metadata
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mad-k08-metadata
+spec:
+  selector:
+    io.mad.lesson: k08-metadata
+  ports:
+    - port: 8080
+      targetPort: 80
+{{- end }}
